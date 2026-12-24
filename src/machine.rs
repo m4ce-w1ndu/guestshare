@@ -60,6 +60,20 @@ pub fn lacks_ssh(p: &Profile) -> bool {
 
 const PASTA: [&str; 8] = ["--config-net", "--no-map-gw", "-u", "none", "-T", "none", "-U", "none"];
 
+/// A pasta from `reattach` outlives its machine and would keep the port.
+fn clear_leftovers(port: u16) {
+    let Ok(all) = fs::read_dir("/proc") else { return };
+    for e in all.flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|n| n.parse::<i32>().ok()) else { continue };
+        let c = fs::read_to_string(e.path().join("cmdline")).unwrap_or_default();
+        let a: Vec<&str> = c.trim_end_matches('\0').split('\0').collect();
+        let ours = a[0].rsplit('/').next().is_some_and(|n| n.starts_with("pasta")) && a.contains(&format!("127.0.0.1/{port}").as_str());
+        let gone = a.last().and_then(|l| l.parse::<u32>().ok()).is_some_and(|m| !Path::new(&format!("/proc/{m}")).exists());
+        if ours && gone { unsafe { libc::kill(pid, libc::SIGTERM); } }
+    }
+    for _ in 0..20 { if TcpListener::bind(("127.0.0.1", port)).is_ok() { break; } std::thread::sleep(std::time::Duration::from_millis(50)); }
+}
+
 /// If pasta has died, gives a running machine a new one. Returns false for a machine
 /// started elsewhere, such as in the 86Box manager, which never had one.
 pub fn reattach(p: &Profile) -> bool {
@@ -98,6 +112,7 @@ fn check(p: &Profile) -> Result<()> {
 }
 
 pub fn start(p: &Profile) -> Result<()> {
+    if p.start == "86box" && p.use_ssh && !running(p) { clear_leftovers(p.vm_ssh_port); }
     check(p)?;
     let mut c = Command::new(std::env::current_exe()?);
     c.args([HELPER, &p.name]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
