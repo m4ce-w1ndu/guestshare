@@ -25,4 +25,4 @@ overrides:
     recommends: [wl-clipboard, openssh-clients]
     suggests: [passt, kdialog, zenity]
   archlinux:
-    depends: [gcc-libs, glibc, fontconfig, libxkbcommon, libxkbcommon-x11, wayland, libx11, libxcursor, libxi]
+    depends: [gcc-libs, glibc, fontconfig, ttf-font, libxkbcommon, libxkbcommon-x11, wayland, libx11, libxcursor, libxi]

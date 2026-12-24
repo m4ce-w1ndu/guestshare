@@ -6,7 +6,7 @@ pkgdesc='Free mouse and shared clipboard for virtual machine windows'
 arch=(x86_64 aarch64)
 url='https://github.com/m4ce-w1ndu/guestshare'
 license=(LicenseRef-proprietary)
-depends=(gcc-libs glibc fontconfig libxkbcommon wayland)
+depends=(gcc-libs glibc fontconfig ttf-font libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi)
 makedepends=(cargo)
 optdepends=('wl-clipboard: shared clipboard' 'openssh: shells, builds and tunnels' 'passt: start 86Box with SSH'
             'kdialog: folder dialog' 'zenity: folder dialog')
