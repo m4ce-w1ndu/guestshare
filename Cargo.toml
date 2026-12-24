@@ -1,0 +1,23 @@
+[package]
+name = "guestshare"
+version = "0.1.0"
+edition = "2024"
+description = "Seamless mouse and shared clipboard for virtual machine windows, through the guest's VNC server"
+
+[dependencies]
+anyhow = "1"
+des = "0.9"
+encoding_rs = "0.8"
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-software"] }
+toml = "1"
+x11rb = { version = "0.14", features = ["xfixes", "xinput"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true

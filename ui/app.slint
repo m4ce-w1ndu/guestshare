@@ -1,0 +1,216 @@
+import { Button, ComboBox, LineEdit, Palette, ScrollView, SpinBox, Switch } from "std-widgets.slint";
+
+export struct Guest {
+    name: string, system: int, window: string,
+    host: string, port: string, password: string,
+    use-ssh: bool, ssh-target: string, ssh-config: string,
+    mouse: bool, wheel: bool, hide-pointer: bool, clipboard: bool, encoding: int,
+    auto-position: bool, top: int, bottom: int, left: int, right: int,
+}
+
+// state: 0 off, 1 waiting, 2 on, 3 failed
+export struct Item { name: string, system: string, state: int }
+
+global Look {
+    out property <color> on: #35c58a;
+    out property <color> waiting: #e8a93a;
+    out property <color> failed: #e5626b;
+    out property <color> off: #8b8f98;
+    public pure function state(s: int) -> color { s == 2 ? on : s == 1 ? waiting : s == 3 ? failed : off }
+}
+
+component Dot inherits Rectangle {
+    in property <int> state;
+    width: 9px; height: 9px; border-radius: 4.5px;
+    background: Look.state(state);
+    animate background { duration: 200ms; }
+}
+
+component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> hint;
+    background: Palette.alternate-background;
+    border-radius: 14px;
+    VerticalLayout {
+        padding: 18px; spacing: 12px;
+        VerticalLayout {
+            spacing: 3px;
+            Text { text: title; font-size: 15px; font-weight: 600; }
+            if hint != "": Text { text: hint; font-size: 12px; opacity: 0.65; wrap: word-wrap; }
+        }
+        @children
+    }
+}
+
+component Field inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 12px;
+    Text { text: label; width: 130px; vertical-alignment: center; opacity: 0.85; }
+    @children
+}
+
+component Toggle inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> hint;
+    in-out property <bool> checked;
+    callback toggled();
+    spacing: 12px;
+    VerticalLayout {
+        horizontal-stretch: 1; alignment: center; spacing: 2px;
+        Text { text: label; }
+        if hint != "": Text { text: hint; font-size: 12px; opacity: 0.6; wrap: word-wrap; }
+    }
+    VerticalLayout { alignment: center; Switch { checked <=> root.checked; toggled => { root.toggled(); } accessible-label: label; } }
+}
+
+component Side inherits Rectangle {
+    in property <Item> item;
+    in property <bool> selected;
+    callback clicked <=> touch.clicked;
+    height: 54px; border-radius: 10px;
+    background: selected ? Palette.accent-background.with-alpha(0.22) : touch.has-hover ? Palette.foreground.with-alpha(0.07) : transparent;
+    animate background { duration: 120ms; }
+    accessible-role: button; accessible-label: item.name;
+    accessible-action-default => { touch.clicked(); }
+    touch := TouchArea { }
+    HorizontalLayout {
+        padding-left: 14px; padding-right: 12px; spacing: 12px;
+        VerticalLayout { alignment: center; Dot { state: item.state; } }
+        VerticalLayout {
+            alignment: center; spacing: 2px; horizontal-stretch: 1;
+            Text { text: item.name; font-weight: 600; overflow: elide; }
+            Text { text: item.system; font-size: 11px; opacity: 0.6; overflow: elide; }
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Guest Share";
+    preferred-width: 920px; preferred-height: 680px;
+    min-width: 720px; min-height: 420px;
+
+    in property <[Item]> rows;
+    in property <int> selected: -1;
+    in-out property <Guest> guest;
+    in property <int> state;
+    in property <string> message;
+    in property <bool> restart-needed;
+    in property <[string]> systems;
+    in property <[string]> encodings;
+    in property <[string]> windows;
+    in property <string> advice;
+
+    callback choose(int);
+    callback add();
+    callback remove();
+    callback changed();
+    callback system-changed();
+    callback start-stop();
+    callback find-windows();
+
+    property <bool> asking;
+
+    HorizontalLayout {
+        Rectangle {
+            width: 230px;
+            background: Palette.alternate-background;
+            VerticalLayout {
+                padding: 14px; spacing: 6px;
+                Text { text: "Guests"; font-size: 20px; font-weight: 700; height: 40px; vertical-alignment: center; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: start; spacing: 4px;
+                        for r[i] in rows: Side { item: r; selected: i == root.selected; clicked => { root.asking = false; root.choose(i); } }
+                    }
+                }
+                Button { text: "Add guest"; clicked => { root.add(); } }
+            }
+        }
+
+        if root.selected < 0: VerticalLayout {
+            alignment: center; spacing: 10px; horizontal-stretch: 1;
+            Text { text: "No guest yet"; font-size: 22px; font-weight: 600; horizontal-alignment: center; }
+            Text { text: "Add one to use its window without mouse capture\nand share the clipboard with it."; opacity: 0.7; horizontal-alignment: center; }
+        }
+
+        if root.selected >= 0: VerticalLayout {
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                padding: 20px; padding-bottom: 14px; spacing: 14px;
+                VerticalLayout {
+                    horizontal-stretch: 1; spacing: 5px; alignment: center;
+                    Text { text: root.guest.name; font-size: 22px; font-weight: 700; overflow: elide; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; Dot { state: root.state; } }
+                        Text { text: root.message; horizontal-stretch: 1; opacity: 0.8; wrap: word-wrap; }
+                    }
+                    if root.restart-needed: Text { text: "Stop and start to use the new settings."; color: Look.waiting; font-size: 12px; }
+                }
+                VerticalLayout { alignment: center; Button {
+                    text: root.state == 1 || root.state == 2 ? "Stop" : "Start";
+                    primary: root.state != 1 && root.state != 2;
+                    min-width: 110px;
+                    clicked => { root.start-stop(); }
+                } }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 20px; padding-top: 4px; spacing: 14px; alignment: start;
+
+                    Card {
+                        title: "Guest"; hint: root.advice;
+                        Field { label: "Name"; LineEdit { text <=> root.guest.name; edited => { root.changed(); } } }
+                        Field { label: "System"; ComboBox { model: root.systems; current-index <=> root.guest.system; selected => { root.system-changed(); } } }
+                        Field { label: "Window title"; LineEdit { text <=> root.guest.window; placeholder-text: "Part of the title is enough"; edited => { root.changed(); } } }
+                        Field {
+                            label: "Open windows";
+                            pick := ComboBox { model: root.windows; current-index: -1; selected(t) => { root.guest.window = t; root.changed(); } }
+                            Button { text: "Refresh"; clicked => { root.find-windows(); pick.current-index = -1; } }
+                        }
+                    }
+
+                    Card {
+                        title: "Sharing";
+                        Toggle { label: "Mouse without capture"; hint: "Clicks go straight to the guest. The emulator's own menus still work."; checked <=> root.guest.mouse; toggled => { root.changed(); } }
+                        if root.guest.mouse: Toggle { label: "Scroll wheel"; checked <=> root.guest.wheel; toggled => { root.changed(); } }
+                        if root.guest.mouse: Toggle { label: "Hide the Linux pointer over the guest"; checked <=> root.guest.hide-pointer; toggled => { root.changed(); } }
+                        Toggle { label: "Shared clipboard"; hint: "Plain text, both ways. Passwords marked as sensitive are not sent."; checked <=> root.guest.clipboard; toggled => { root.changed(); } }
+                        if root.guest.clipboard: Field { label: "Text encoding"; ComboBox { model: root.encodings; current-index <=> root.guest.encoding; selected => { root.changed(); } } }
+                    }
+
+                    Card {
+                        title: "Connection"; hint: "VNC itself is not encrypted. Outside this computer, use SSH.";
+                        Field { label: "VNC address"; LineEdit { text <=> root.guest.host; edited => { root.changed(); } } LineEdit { width: 90px; text <=> root.guest.port; input-type: number; edited => { root.changed(); } } }
+                        Field { label: "VNC password"; LineEdit { text <=> root.guest.password; input-type: password; edited => { root.changed(); } } }
+                        Toggle { label: "Go through SSH"; hint: "The address above is then seen from the guest: usually 127.0.0.1. Needs a key, not a password."; checked <=> root.guest.use-ssh; toggled => { root.changed(); } }
+                        if root.guest.use-ssh: Field { label: "SSH destination"; LineEdit { text <=> root.guest.ssh-target; placeholder-text: "user@host"; edited => { root.changed(); } } }
+                        if root.guest.use-ssh: Field { label: "SSH config file"; LineEdit { text <=> root.guest.ssh-config; placeholder-text: "Optional"; edited => { root.changed(); } } }
+                    }
+
+                    if root.guest.mouse: Card {
+                        title: "Position of the guest's screen"; hint: "Menus and toolbars around the guest's screen, in pixels. Used if it is not found automatically.";
+                        Toggle { label: "Find it automatically"; checked <=> root.guest.auto-position; toggled => { root.changed(); } }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            VerticalLayout { spacing: 4px; Text { text: "Top"; font-size: 12px; } SpinBox { maximum: 2000; value <=> root.guest.top; edited => { root.changed(); } } }
+                            VerticalLayout { spacing: 4px; Text { text: "Bottom"; font-size: 12px; } SpinBox { maximum: 2000; value <=> root.guest.bottom; edited => { root.changed(); } } }
+                            VerticalLayout { spacing: 4px; Text { text: "Left"; font-size: 12px; } SpinBox { maximum: 2000; value <=> root.guest.left; edited => { root.changed(); } } }
+                            VerticalLayout { spacing: 4px; Text { text: "Right"; font-size: 12px; } SpinBox { maximum: 2000; value <=> root.guest.right; edited => { root.changed(); } } }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: end; spacing: 10px;
+                        if !root.asking: Button { text: "Remove guest"; clicked => { root.asking = true; } }
+                        if root.asking: Text { text: "Remove these settings?"; vertical-alignment: center; }
+                        if root.asking: Button { text: "Keep"; clicked => { root.asking = false; } }
+                        if root.asking: Button { text: "Remove"; clicked => { root.asking = false; root.remove(); } }
+                    }
+                }
+            }
+        }
+    }
+}
