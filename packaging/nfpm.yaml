@@ -1,0 +1,28 @@
+# deb, rpm and Arch packages from one description; see release.sh
+name: guestshare
+arch: amd64
+platform: linux
+version: ${VERSION}
+release: "1"
+section: utils
+priority: optional
+maintainer: m4ce-w1ndu <m4ce-w1ndu@users.noreply.github.com>
+homepage: https://github.com/m4ce-w1ndu/guestshare
+license: LicenseRef-proprietary
+description: |-
+  Free mouse and shared clipboard for virtual machine windows
+  Use a virtual machine in its normal window without mouse capture, and
+  copy and paste between it and your desktop, through its VNC server.
+contents:
+  - { src: ./stage/usr/, dst: /usr/, type: tree }
+overrides:
+  deb:
+    depends: [libc6 (>= 2.35), libgcc-s1, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6]
+    recommends: [wl-clipboard, openssh-client]
+    suggests: [passt, kdialog, zenity]
+  rpm:
+    depends: [fontconfig, libxkbcommon, libxkbcommon-x11, libwayland-client, libX11, libX11-xcb, libXcursor, libXi]
+    recommends: [wl-clipboard, openssh-clients]
+    suggests: [passt, kdialog, zenity]
+  archlinux:
+    depends: [gcc-libs, glibc, fontconfig, libxkbcommon, libxkbcommon-x11, wayland, libx11, libxcursor, libxi]

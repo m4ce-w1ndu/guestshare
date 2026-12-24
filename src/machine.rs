@@ -35,22 +35,41 @@ fn write(path: &Path, s: &str) -> Result<()> {
     fs::rename(&tmp, path).with_context(|| format!("cannot write {}", path.display()))
 }
 
-/// Is an 86Box process using this machine's folder?
-fn box_running(dir: &Path) -> bool {
-    let Ok(all) = fs::read_dir("/proc") else { return false };
-    all.flatten().filter(|e| e.file_name().as_bytes()[0].is_ascii_digit()).any(|e| {
-        let Ok(c) = fs::read(e.path().join("cmdline")) else { return false };
+/// The 86Box process using this machine's folder.
+fn box_pid(dir: &Path) -> Option<u32> {
+    fs::read_dir("/proc").ok()?.flatten().find_map(|e| {
+        let pid = e.file_name().to_str()?.parse().ok()?;
+        let c = fs::read(e.path().join("cmdline")).ok()?;
         let a: Vec<&[u8]> = c.split(|b| *b == 0).collect();
-        a[0].ends_with(b"/86Box") && a.iter().any(|x| x.strip_suffix(b"/").unwrap_or(x) == dir.as_os_str().as_bytes())
+        (a[0].ends_with(b"/86Box") && a.iter().any(|x| x.strip_suffix(b"/").unwrap_or(x) == dir.as_os_str().as_bytes())).then_some(pid)
     })
 }
 
 pub fn running(p: &Profile) -> bool {
     match p.start.as_str() {
-        "86box" => !p.vm_dir.trim().is_empty() && box_running(&home(&p.vm_dir)),
+        "86box" => !p.vm_dir.trim().is_empty() && box_pid(&home(&p.vm_dir)).is_some(),
         "command" => !p.window.trim().is_empty() && crate::mouse::windows().is_ok_and(|w| w.iter().any(|t| t.contains(&p.window))),
         _ => false,
     }
+}
+
+/// Is nobody listening on the SSH port of this 86Box machine? Asks without connecting to it.
+pub fn lacks_ssh(p: &Profile) -> bool {
+    p.start == "86box" && p.use_ssh && TcpListener::bind(("127.0.0.1", p.vm_ssh_port)).is_ok()
+}
+
+const PASTA: [&str; 8] = ["--config-net", "--no-map-gw", "-u", "none", "-T", "none", "-U", "none"];
+
+/// If pasta has died, gives a running machine a new one. Returns false for a machine
+/// started elsewhere, such as in the 86Box manager, which never had one.
+pub fn reattach(p: &Profile) -> bool {
+    let Some(pid) = box_pid(&home(&p.vm_dir)) else { return false };
+    let ns = |who: &str| fs::read_link(format!("/proc/{who}/ns/net")).ok();
+    if ns(&pid.to_string()).is_none_or(|n| Some(n) == ns("self")) { return false; }
+    let mut c = Command::new("pasta");
+    c.args(PASTA).args(["-t", &format!("127.0.0.1/{}", p.vm_ssh_port), &pid.to_string()]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    unsafe { c.pre_exec(|| { libc::setsid(); Ok(()) }) };
+    c.status().is_ok_and(|s| s.success()) // it goes on in the background by itself
 }
 
 fn need(program: &str, package: &str) -> Result<()> {
@@ -109,7 +128,7 @@ pub fn helper(p: &Profile) -> Result<()> {
         let clean = without_section(&fs::read_to_string(&cfg)?, p.vm_ssh_port)?;
         write(&cfg, &(clean + &section(p.vm_ssh_port)))?;
         let mut c = Command::new("pasta");
-        c.args(["--config-net", "--no-map-gw", "-t", &format!("127.0.0.1/{}", p.vm_ssh_port), "-u", "none", "-T", "none", "-U", "none", "--"]).arg(home(&p.emulator));
+        c.args(PASTA).args(["-t", &format!("127.0.0.1/{}", p.vm_ssh_port), "--"]).arg(home(&p.emulator));
         c
     } else { Command::new(home(&p.emulator)) };
     c.args(["-N", "-R"]).arg(base.join("86Box/roms")).arg("-P").arg(&dir).env("APPIMAGE_EXTRACT_AND_RUN", "1").env("QT_QPA_PLATFORM", "xcb");

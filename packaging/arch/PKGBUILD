@@ -1,0 +1,17 @@
+# Builds the checkout this file is in: cd packaging/arch && makepkg -si
+pkgname=guestshare
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Free mouse and shared clipboard for virtual machine windows'
+arch=(x86_64 aarch64)
+url='https://github.com/m4ce-w1ndu/guestshare'
+license=(LicenseRef-proprietary)
+depends=(gcc-libs glibc fontconfig libxkbcommon wayland)
+makedepends=(cargo)
+optdepends=('wl-clipboard: shared clipboard' 'openssh: shells, builds and tunnels' 'passt: start 86Box with SSH'
+            'kdialog: folder dialog' 'zenity: folder dialog')
+options=(!debug !lto)
+
+build() { cd "$startdir/../.."; make; }
+check() { cd "$startdir/../.."; make test; }
+package() { cd "$startdir/../.."; make install DESTDIR="$pkgdir" PREFIX=/usr; }

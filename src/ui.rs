@@ -2,7 +2,7 @@
 use crate::{config::{Config, ENCODINGS, GUESTS, Profile}, engine::{self, State}, machine::{self, STARTS}, mouse, remote};
 use anyhow::Result;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
-use std::{cell::RefCell, path::Path, process::Command, rc::Rc, time::{Duration, Instant}, sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}}, thread::JoinHandle};
+use std::{cell::RefCell, path::Path, process::{Command, Stdio}, os::{linux::net::SocketAddrExt, unix::net::{SocketAddr, UnixListener, UnixStream}}, rc::Rc, time::{Duration, Instant}, sync::{Arc, atomic::{AtomicBool, Ordering::Relaxed}}, thread::JoinHandle};
 
 slint::include_modules!();
 
@@ -21,6 +21,7 @@ impl Entry {
             (State::Waiting, true) => "Starting up",
             (State::Waiting, false) => "Trying to connect",
             (State::Failed, _) => "Could not connect",
+            (State::Off, true) if self.problem == ELSEWHERE => "Running, but not reachable",
             (State::Off, true) => "Running, mouse and clipboard not connected",
             (State::Off, false) => if self.p.start == "none" { "Not connected" } else { "Turned off" },
         }
@@ -53,6 +54,8 @@ fn status(ui: &Weak<App>, id: u64, state: State, message: String) {
     });
 }
 
+const ELSEWHERE: &str = "This machine was not started from here, so Guest Share cannot reach it. Shut it down from its own menu, then use the Start button.";
+
 /// Watches the VMs: connects when one starts, disconnects when it is turned off.
 fn watch(ui: &App, d: &mut Data) {
     let mut any = false;
@@ -67,10 +70,29 @@ fn watch(ui: &App, d: &mut Data) {
             (e.vm, any) = (vm, true);
             if vm { e.problem.clear(); } else { e.by_hand = false; e.disconnect(); }
         }
-        if vm && e.p.auto_share && !e.by_hand && e.run.is_none() && e.state == State::Off { e.connect(&ui.as_weak()); any = true; }
+        if vm && e.state != State::On && machine::lacks_ssh(&e.p) != (e.problem == ELSEWHERE) {
+            let lost = e.problem != ELSEWHERE && !machine::reattach(&e.p);
+            if lost { e.problem = ELSEWHERE.into(); e.disconnect(); } else { e.problem.clear(); }
+            any = true;
+        }
+        if vm && e.problem.is_empty() && e.p.auto_share && !e.by_hand && e.run.is_none() && e.state == State::Off { e.connect(&ui.as_weak()); any = true; }
     }
     if any { refresh(ui, d); }
 }
+
+/// A second start only brings the first window back.
+fn only_one() -> Option<UnixListener> {
+    let id = unsafe { libc::getuid() };
+    let a = SocketAddr::from_abstract_name(format!("guestshare-{id}-{}", crate::config::path().display())).ok()?;
+    match UnixListener::bind_addr(&a) {
+        Ok(l) => Some(l),
+        Err(_) => { let _ = UnixStream::connect_addr(&a); println!("Guest Share is already open."); None }
+    }
+}
+fn has_tray() -> bool {
+    Command::new("busctl").args(["--user", "status", "org.kde.StatusNotifierWatcher"]).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+fn bring_back(ui: &App) { ui.window().set_minimized(false); let _ = ui.show(); }
 
 /// The desktop's own folder dialog, off the window's thread.
 fn pick(w: Weak<App>, from: String, done: impl FnOnce(App, String) + Send + 'static) {
@@ -130,12 +152,13 @@ fn refresh(ui: &App, d: &Data) {
     let Some(e) = d.all.get(d.now) else { ui.set_selected(-1); return };
     ui.set_selected(d.now as i32);
     ui.set_state(e.light());
-    ui.set_message(if e.state == State::Waiting && e.p.start != "none" { "This takes a minute or two. It connects by itself.".into() } else { (&e.message).into() });
+    ui.set_message(if e.state == State::Waiting && e.p.start != "none" { format!("This takes a minute or two. It connects by itself. ({})", e.message.split(". Trying").next().unwrap_or("")).into() } else { (&e.message).into() });
     ui.set_headline(e.headline().into());
     ui.set_problem((&e.problem).into());
+    ui.set_linked(e.run.is_some());
     ui.set_vm_running(e.vm || e.started.is_some());
     ui.set_shells(strings(remote::shells(&e.p).iter().copied()));
-    ui.set_ready(e.p.start == "none" || e.state == State::On || (e.vm && e.run.is_none()));
+    ui.set_ready(e.p.start == "none" || e.state == State::On || (e.vm && e.run.is_none() && e.problem != ELSEWHERE));
     ui.set_can_build(e.p.use_ssh && remote::is_nt4(&e.p));
     ui.set_building(e.build.0);
     ui.set_build_result((&e.build.1).into());
@@ -149,10 +172,11 @@ fn show(ui: &App, d: &Data) {
 }
 
 pub fn run(name: Option<&str>) -> Result<()> {
+    let Some(calls) = only_one() else { return Ok(()) };
     let mut data = Data::default();
     for p in Config::load()?.guests { data.add(p); }
     if let Some(n) = name { data.now = data.all.iter().position(|e| e.p.name == n).unwrap_or(0); }
-    let _ = slint::set_xdg_app_id("guestshare");
+    let _ = slint::set_xdg_app_id("io.github.m4ce_w1ndu.Guestshare");
     let ui = App::new()?;
     ui.set_systems(strings(GUESTS.iter().map(|g| g.0)));
     ui.set_starts(strings(STARTS.iter().map(|s| s.1)));
@@ -245,7 +269,34 @@ pub fn run(name: Option<&str>) -> Result<()> {
     timer.start(slint::TimerMode::Repeated, Duration::from_secs(2), move || { if let Some(ui) = w.upgrade() { watch(&ui, &mut d.borrow_mut()); } });
     watch(&ui, &mut data.borrow_mut());
 
-    ui.run()?;
+    let w = ui.as_weak();
+    ui.on_minimize(move || w.unwrap().window().set_minimized(true));
+    // Closing keeps connected guests working from the tray, if the desktop has one.
+    let tray = if has_tray() { Tray::new().ok() } else { None };
+    if let Some(t) = &tray {
+        ui.set_has_tray(true);
+        let w = ui.as_weak();
+        t.on_open(move || { if let Some(ui) = w.upgrade() { bring_back(&ui); } });
+        t.on_quit(|| { let _ = slint::quit_event_loop(); });
+        t.show()?;
+    }
+    let (d, tray_there) = (data.clone(), tray.is_some());
+    ui.window().on_close_requested(move || {
+        if !tray_there || d.borrow().all.iter().all(|e| e.run.is_none()) { let _ = slint::quit_event_loop(); }
+        slint::CloseRequestResponse::HideWindow
+    });
+    if let Some(t) = &tray { t.set_state(ui.get_headline()); }
+    let w = ui.as_weak();
+    std::thread::spawn(move || for _ in calls.incoming() { let _ = w.upgrade_in_event_loop(|ui| bring_back(&ui)); });
+    let (w, t) = (ui.as_weak(), tray.as_ref().map(|t| t.as_weak()));
+    let tips = slint::Timer::default();
+    tips.start(slint::TimerMode::Repeated, Duration::from_secs(2), move || {
+        if let (Some(ui), Some(t)) = (w.upgrade(), t.as_ref().and_then(|t| t.upgrade())) { t.set_state(ui.get_headline()); }
+    });
+
+    ui.show()?;
+    slint::run_event_loop()?;
+    if let Some(t) = &tray { let _ = t.hide(); }
     let runs: Vec<Run> = data.borrow_mut().all.iter_mut().filter_map(|e| e.run.take()).collect();
     for r in &runs { r.stop.store(true, Relaxed); }
     for r in runs { let _ = r.thread.join(); }

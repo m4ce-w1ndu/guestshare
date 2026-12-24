@@ -2,6 +2,9 @@
 name = "guestshare"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.88"
+repository = "https://github.com/m4ce-w1ndu/guestshare"
+publish = false
 description = "Seamless mouse and shared clipboard for virtual machine windows, through the guest's VNC server"
 
 [dependencies]
@@ -11,7 +14,7 @@ encoding_rs = "0.8"
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11.3"
-slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-software"] }
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-software", "system-tray"] }
 toml = "1"
 x11rb = { version = "0.14", features = ["xfixes", "xinput"] }
 

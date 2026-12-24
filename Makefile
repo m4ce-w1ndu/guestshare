@@ -1,0 +1,26 @@
+# make && sudo make install        for everyone
+# make && make install PREFIX=~/.local   for you only
+PREFIX ?= /usr/local
+DESTDIR ?=
+BIN ?= target/release/guestshare
+ID = io.github.m4ce_w1ndu.Guestshare
+SHARE = $(DESTDIR)$(PREFIX)/share
+
+all:
+	cargo build --release --locked
+
+test:
+	cargo test --release --locked
+
+install:
+	install -Dm755 $(BIN) $(DESTDIR)$(PREFIX)/bin/guestshare
+	install -Dm644 data/$(ID).desktop $(SHARE)/applications/$(ID).desktop
+	install -Dm644 data/$(ID).metainfo.xml $(SHARE)/metainfo/$(ID).metainfo.xml
+	install -Dm644 data/$(ID).svg $(SHARE)/icons/hicolor/scalable/apps/$(ID).svg
+	install -Dm644 ui/icon.png $(SHARE)/icons/hicolor/128x128/apps/$(ID).png
+
+uninstall:
+	rm -f $(DESTDIR)$(PREFIX)/bin/guestshare $(SHARE)/applications/$(ID).desktop $(SHARE)/metainfo/$(ID).metainfo.xml
+	rm -f $(SHARE)/icons/hicolor/scalable/apps/$(ID).svg $(SHARE)/icons/hicolor/128x128/apps/$(ID).png
+
+.PHONY: all test install uninstall

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Guest Share
+GenericName=Virtual Machine Companion
+Comment=Start virtual machines, with a free mouse and a shared clipboard
+Exec=guestshare
+Icon=io.github.m4ce_w1ndu.Guestshare
+Terminal=false
+Categories=System;Emulator;
+Keywords=virtual machine;86Box;VNC;clipboard;mouse;
+StartupNotify=true
+StartupWMClass=io.github.m4ce_w1ndu.Guestshare

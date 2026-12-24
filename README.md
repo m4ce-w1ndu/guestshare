@@ -13,20 +13,35 @@ The guest needs a VNC server for the mouse and clipboard; the slow part of VNC, 
 - **Reconnects** when the guest restarts or changes its resolution.
 - **SSH:** can go through an SSH tunnel, with a key.
 
-## Install and run
+## Install
 
-    cargo install --path . --locked
+From the [releases](https://github.com/m4ce-w1ndu/guestshare/releases), for x86-64:
+
+| System | File | Command |
+|---|---|---|
+| Debian 12, Ubuntu 22.04 and newer | `.deb` | `sudo apt install ./guestshare_*.deb` |
+| Fedora | `.rpm` | `sudo dnf install ./guestshare-*.rpm` |
+| Arch and relatives | `.pkg.tar.zst` | `sudo pacman -U guestshare-*.pkg.tar.zst` |
+| Others with glibc 2.35 or newer | `.tar.gz` | unpack into `/usr/local` or `~/.local` |
+
+From source, with Rust 1.88 or newer: `make && sudo make install`, or `make install PREFIX=~/.local` for you only.
+
+It uses `wl-clipboard` for the clipboard, `ssh` for shells and tunnels, and `pasta` (package `passt`) to start 86Box with SSH.
+
+## Run
+
     guestshare              the window
     guestshare help         the same from a terminal: start, share, shell, prompt, exec, build
 
-It needs `wl-clipboard`, `ssh` for shells and tunnels, and `pasta` (package `passt`) to start 86Box with SSH. Settings are in `~/.config/guestshare/config.toml`, readable by you only, because VNC passwords are stored there as plain text.
+Settings are in `~/.config/guestshare/config.toml`, readable by you only, because VNC passwords are stored there as plain text.
 
 ## Limits
 
 - The emulator's window must be an X11 or Xwayland window. For Qt programs such as 86Box on Wayland, start them with `QT_QPA_PLATFORM=xcb`.
 - The shared clipboard needs a Wayland desktop on the Linux side.
-- Closing the window disconnects the mouse and clipboard, not the VM. Minimize it, or use `guestshare share`.
-- Builds expect the layout from this project: `C:\POSIXDEV`, `C:\WORK` and the Resource Kit in `C:\NTRESKIT`.
+- Linux only. Following the window, the clipboard and starting machines all use Linux parts.
+- While a guest is connected, closing the window keeps it working from the tray. On a desktop without tray icons, such as plain GNOME, closing quits; minimize it instead.
+- Builds expect the layout from the [NT 4.0 restoration](https://github.com/m4ce-w1ndu/nt4-restoration) this came from: `C:\POSIXDEV`, `C:\WORK` and the Resource Kit in `C:\NTRESKIT`.
 - VNC is not encrypted. Use SSH for anything outside this computer.
 
 ## How it finds the guest's screen
@@ -45,4 +60,4 @@ It asks the VNC server for a thin strip of the picture and looks for it in the e
 | `src/engine.rs` | Tunnel, connection, reconnecting |
 | `src/ui.rs`, `ui/app.slint` | The window, made with [Slint](https://slint.dev) |
 
-`cargo test --release` runs the unit tests. Slint has its own licence terms (GPLv3, royalty-free or commercial): check them before distributing the program.
+`make test` runs the unit tests. `packaging/release.sh` builds all packages into `dist/` with podman. Slint has its own licence terms (GPLv3, royalty-free or commercial): check them before distributing the program.

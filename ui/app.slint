@@ -85,8 +85,23 @@ component Side inherits Rectangle {
     }
 }
 
+export component Tray inherits SystemTrayIcon {
+    in property <string> state;
+    callback open();
+    callback quit();
+    icon: @image-url("icon.png");
+    title: "Guest Share";
+    tooltip: "Guest Share: " + state;
+    clicked => { open(); }
+    Menu {
+        MenuItem { title: "Open"; activated => { open(); } }
+        MenuItem { title: "Quit"; activated => { quit(); } }
+    }
+}
+
 export component App inherits Window {
     title: "Guest Share";
+    icon: @image-url("icon.png");
     preferred-width: 920px; preferred-height: 640px;
     min-width: 720px; min-height: 420px;
 
@@ -104,6 +119,7 @@ export component App inherits Window {
 
     in-out property <bool> settings;
     in property <bool> vm-running;
+    in property <bool> linked;          // sharing, or trying to
     in property <string> headline;      // one line that says how things are
     in property <[string]> shells;
     in property <bool> ready;           // the guest answers over SSH
@@ -123,6 +139,8 @@ export component App inherits Window {
     callback start-stop();
     callback find-windows();
     callback start-vm();
+    callback minimize();
+    in property <bool> has-tray;
     callback open-shell(int);
     callback pick-build-dir();
     callback pick-vm-dir();
@@ -160,6 +178,7 @@ export component App inherits Window {
             HorizontalLayout {
                 spacing: 12px;
                 Text { text: root.guest.name; font-size: 26px; font-weight: 700; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                Button { text: "Minimize"; clicked => { root.minimize(); } }
                 Button { text: "Settings"; clicked => { root.settings = true; } }
             }
             Rectangle {
@@ -174,7 +193,7 @@ export component App inherits Window {
                     }
                     if root.guest.start != 0 && !root.vm-running: VerticalLayout { alignment: center; Button { text: "Start " + root.guest.name; primary: true; clicked => { root.start-vm(); } } }
                     if root.guest.start == 0 || root.vm-running: VerticalLayout { alignment: center; Button {
-                        text: root.state == 1 || root.state == 2 ? "Disconnect" : "Connect"; primary: root.state == 0 || root.state == 3;
+                        text: root.linked ? "Disconnect" : "Connect"; primary: !root.linked;
                         clicked => { root.start-stop(); }
                     } }
                 }
@@ -192,7 +211,7 @@ export component App inherits Window {
                 TextEdit { vertical-stretch: 1; min-height: 90px; read-only: true; font-size: 12px; text: root.build-log; wrap: no-wrap; }
             }
             if !root.can-build: Rectangle { vertical-stretch: 1; }
-            Text { text: "Mouse and clipboard work while this window is open. You can minimize it."; font-size: 12px; opacity: 0.55; wrap: word-wrap; }
+            Text { text: root.has-tray ? "While a guest is connected, closing this window keeps it working from the tray." : "Mouse and clipboard work while this window is open. You can minimize it."; font-size: 12px; opacity: 0.55; wrap: word-wrap; }
         }
 
         // ---- settings ----

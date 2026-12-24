@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.m4ce_w1ndu.Guestshare</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Guest Share</name>
+  <summary>Free mouse and shared clipboard for virtual machines</summary>
+  <developer id="io.github.m4ce_w1ndu"><name>m4ce-w1ndu</name></developer>
+  <description>
+    <p>Use a virtual machine in its normal window without mouse capture, and copy and paste between it and your desktop. It works through the VNC server of the guest, without its slow picture.</p>
+    <p>It can also start the machine, open its shells over SSH, and build programs on Windows NT 4.0.</p>
+  </description>
+  <url type="homepage">https://github.com/m4ce-w1ndu/guestshare</url>
+  <launchable type="desktop-id">io.github.m4ce_w1ndu.Guestshare.desktop</launchable>
+  <provides><binary>guestshare</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-24"/></releases>
+</component>
