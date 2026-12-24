@@ -176,8 +176,9 @@ pub fn run(name: Option<&str>) -> Result<()> {
     let mut data = Data::default();
     for p in Config::load()?.guests { data.add(p); }
     if let Some(n) = name { data.now = data.all.iter().position(|e| e.p.name == n).unwrap_or(0); }
-    let _ = slint::set_xdg_app_id("io.github.m4ce_w1ndu.Guestshare");
     let ui = App::new()?;
+    // Must match the desktop file, or the taskbar shows no icon. Works only once a component exists.
+    slint::set_xdg_app_id("io.github.m4ce_w1ndu.Guestshare")?;
     ui.set_systems(strings(GUESTS.iter().map(|g| g.0)));
     ui.set_starts(strings(STARTS.iter().map(|s| s.1)));
     ui.set_encodings(strings(ENCODINGS.iter().copied()));

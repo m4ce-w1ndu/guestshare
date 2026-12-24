@@ -21,6 +21,11 @@ install:
 	install -Dm644 data/$(ID).metainfo.xml $(SHARE)/metainfo/$(ID).metainfo.xml
 	install -Dm644 data/$(ID).svg $(SHARE)/icons/hicolor/scalable/apps/$(ID).svg
 	install -Dm644 ui/icon.png $(SHARE)/icons/hicolor/128x128/apps/$(ID).png
+	if [ -z "$(DESTDIR)" ]; then \
+	  touch $(SHARE)/icons/hicolor; \
+	  gtk-update-icon-cache -qtf $(SHARE)/icons/hicolor 2>/dev/null; \
+	  update-desktop-database -q $(SHARE)/applications 2>/dev/null; true; \
+	fi
 
 uninstall:
 	rm -rf $(SHARE)/licenses/guestshare
