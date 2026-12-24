@@ -31,6 +31,17 @@ pub struct Profile {
     pub bottom: u16,
     pub left: u16,
     pub right: u16,
+    /// "none", "86box" or "command"; see machine.rs.
+    pub start: String,
+    pub vm_dir: String,
+    pub emulator: String,
+    /// Port on this PC that leads to the guest's SSH server.
+    pub vm_ssh_port: u16,
+    pub start_command: String,
+    /// Connect mouse and clipboard as soon as the VM runs.
+    pub auto_share: bool,
+    pub build_dir: String,
+    pub build_run: String,
 }
 
 impl Default for Profile {
@@ -42,6 +53,8 @@ impl Default for Profile {
             mouse: true, wheel: true, hide_pointer: true, clipboard: true,
             encoding: "windows-1252".into(), auto_position: true,
             top: 0, bottom: 0, left: 0, right: 0,
+            start: "none".into(), vm_dir: String::new(), emulator: "~/Applications/86Box.appimage".into(), vm_ssh_port: 2222,
+            start_command: String::new(), auto_share: true, build_dir: String::new(), build_run: String::new(),
         }
     }
 }

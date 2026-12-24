@@ -31,7 +31,7 @@ fn connect(p: &Profile, stop: &AtomicBool) -> Result<(TcpStream, Option<Helper>)
     if target.is_empty() || target.starts_with('-') { return Err(Fatal("enter the SSH destination first".into()).into()); }
     let port = TcpListener::bind("127.0.0.1:0")?.local_addr()?.port();
     let mut c = Command::new("ssh");
-    if !p.ssh_config.trim().is_empty() { c.args(["-F", p.ssh_config.trim()]); }
+    if !p.ssh_config.trim().is_empty() { c.arg("-F").arg(crate::machine::home(&p.ssh_config)); }
     c.args(["-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30", "-N", "-L"])
         .arg(format!("127.0.0.1:{port}:{}:{}", p.host, p.port)).arg("--").arg(target)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());

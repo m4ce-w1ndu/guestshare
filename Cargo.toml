@@ -10,6 +10,7 @@ des = "0.9"
 encoding_rs = "0.8"
 libc = "0.2"
 serde = { version = "1", features = ["derive"] }
+sha2 = "0.11.3"
 slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "backend-winit", "renderer-software"] }
 toml = "1"
 x11rb = { version = "0.14", features = ["xfixes", "xinput"] }

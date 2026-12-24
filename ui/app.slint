@@ -1,4 +1,4 @@
-import { Button, ComboBox, LineEdit, Palette, ScrollView, SpinBox, Switch } from "std-widgets.slint";
+import { Button, ComboBox, LineEdit, Palette, ScrollView, SpinBox, Switch, TextEdit } from "std-widgets.slint";
 
 export struct Guest {
     name: string, system: int, window: string,
@@ -6,6 +6,7 @@ export struct Guest {
     use-ssh: bool, ssh-target: string, ssh-config: string,
     mouse: bool, wheel: bool, hide-pointer: bool, clipboard: bool, encoding: int,
     auto-position: bool, top: int, bottom: int, left: int, right: int,
+    start: int, vm-dir: string, emulator: string, vm-ssh-port: string, start-command: string, auto-share: bool,
 }
 
 // state: 0 off, 1 waiting, 2 on, 3 failed
@@ -86,7 +87,7 @@ component Side inherits Rectangle {
 
 export component App inherits Window {
     title: "Guest Share";
-    preferred-width: 920px; preferred-height: 680px;
+    preferred-width: 920px; preferred-height: 640px;
     min-width: 720px; min-height: 420px;
 
     in property <[Item]> rows;
@@ -99,6 +100,20 @@ export component App inherits Window {
     in property <[string]> encodings;
     in property <[string]> windows;
     in property <string> advice;
+    in property <[string]> starts;
+
+    in-out property <bool> settings;
+    in property <bool> vm-running;
+    in property <string> headline;      // one line that says how things are
+    in property <[string]> shells;
+    in property <bool> ready;           // the guest answers over SSH
+    in property <bool> can-build;
+    in-out property <string> build-dir;
+    in-out property <string> build-run;
+    in property <string> build-result;
+    in property <string> build-log;
+    in property <bool> building;
+    in property <string> problem;
 
     callback choose(int);
     callback add();
@@ -107,6 +122,11 @@ export component App inherits Window {
     callback system-changed();
     callback start-stop();
     callback find-windows();
+    callback start-vm();
+    callback open-shell(int);
+    callback pick-build-dir();
+    callback pick-vm-dir();
+    callback build();
 
     property <bool> asking;
 
@@ -121,7 +141,7 @@ export component App inherits Window {
                     vertical-stretch: 1;
                     VerticalLayout {
                         alignment: start; spacing: 4px;
-                        for r[i] in rows: Side { item: r; selected: i == root.selected; clicked => { root.asking = false; root.choose(i); } }
+                        for r[i] in rows: Side { item: r; selected: i == root.selected; clicked => { root.asking = false; root.settings = false; root.choose(i); } }
                     }
                 }
                 Button { text: "Add guest"; clicked => { root.add(); } }
@@ -134,26 +154,58 @@ export component App inherits Window {
             Text { text: "Add one to use its window without mouse capture\nand share the clipboard with it."; opacity: 0.7; horizontal-alignment: center; }
         }
 
-        if root.selected >= 0: VerticalLayout {
+        // ---- main screen ----
+        if root.selected >= 0 && !root.settings: VerticalLayout {
+            horizontal-stretch: 1; padding: 22px; spacing: 16px;
+            HorizontalLayout {
+                spacing: 12px;
+                Text { text: root.guest.name; font-size: 26px; font-weight: 700; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+                Button { text: "Settings"; clicked => { root.settings = true; } }
+            }
+            Rectangle {
+                background: Palette.alternate-background; border-radius: 14px;
+                HorizontalLayout {
+                    padding: 20px; spacing: 16px;
+                    VerticalLayout { alignment: center; Dot { width: 13px; height: 13px; border-radius: 6.5px; state: root.state; } }
+                    VerticalLayout {
+                        horizontal-stretch: 1; alignment: center; spacing: 4px;
+                        Text { text: root.headline; font-size: 17px; font-weight: 600; wrap: word-wrap; }
+                        Text { text: root.problem != "" ? root.problem : root.message; font-size: 12px; opacity: root.problem != "" ? 1 : 0.65; color: root.problem != "" ? Look.failed : Palette.foreground; wrap: word-wrap; }
+                    }
+                    if root.guest.start != 0 && !root.vm-running: VerticalLayout { alignment: center; Button { text: "Start " + root.guest.name; primary: true; clicked => { root.start-vm(); } } }
+                    if root.guest.start == 0 || root.vm-running: VerticalLayout { alignment: center; Button {
+                        text: root.state == 1 || root.state == 2 ? "Disconnect" : "Connect"; primary: root.state == 0 || root.state == 3;
+                        clicked => { root.start-stop(); }
+                    } }
+                }
+            }
+            if root.shells.length > 0: HorizontalLayout {
+                spacing: 12px;
+                for t[i] in root.shells: Button { text: t; enabled: root.ready; horizontal-stretch: 1; height: 44px; clicked => { root.open-shell(i); } }
+            }
+            if root.can-build: Card {
+                title: "Build a project"; hint: "Sends a folder to the guest, compiles it there with nmake, and shows the result here.";
+                vertical-stretch: 1;
+                Field { label: "Folder"; LineEdit { text <=> root.build-dir; placeholder-text: "A folder with a makefile"; } Button { text: "Choose"; clicked => { root.pick-build-dir(); } } }
+                Field { label: "Then run"; LineEdit { text <=> root.build-run; placeholder-text: "Optional, for example ./hello.exe"; } Button { text: root.building ? "Building" : "Build"; primary: true; enabled: root.ready && !root.building && root.build-dir != ""; clicked => { root.build(); } } }
+                if root.build-result != "": Text { text: root.build-result; font-weight: 600; }
+                TextEdit { vertical-stretch: 1; min-height: 90px; read-only: true; font-size: 12px; text: root.build-log; wrap: no-wrap; }
+            }
+            if !root.can-build: Rectangle { vertical-stretch: 1; }
+            Text { text: "Mouse and clipboard work while this window is open. You can minimize it."; font-size: 12px; opacity: 0.55; wrap: word-wrap; }
+        }
+
+        // ---- settings ----
+        if root.selected >= 0 && root.settings: VerticalLayout {
             horizontal-stretch: 1;
             HorizontalLayout {
                 padding: 20px; padding-bottom: 14px; spacing: 14px;
                 VerticalLayout {
                     horizontal-stretch: 1; spacing: 5px; alignment: center;
-                    Text { text: root.guest.name; font-size: 22px; font-weight: 700; overflow: elide; }
-                    HorizontalLayout {
-                        spacing: 8px;
-                        VerticalLayout { alignment: center; Dot { state: root.state; } }
-                        Text { text: root.message; horizontal-stretch: 1; opacity: 0.8; wrap: word-wrap; }
-                    }
-                    if root.restart-needed: Text { text: "Stop and start to use the new settings."; color: Look.waiting; font-size: 12px; }
+                    Text { text: root.guest.name + ": settings"; font-size: 22px; font-weight: 700; overflow: elide; }
+                    if root.restart-needed: Text { text: "Disconnect and connect again to use the new settings."; color: Look.waiting; font-size: 12px; }
                 }
-                VerticalLayout { alignment: center; Button {
-                    text: root.state == 1 || root.state == 2 ? "Stop" : "Start";
-                    primary: root.state != 1 && root.state != 2;
-                    min-width: 110px;
-                    clicked => { root.start-stop(); }
-                } }
+                VerticalLayout { alignment: center; Button { text: "Done"; primary: true; min-width: 100px; clicked => { root.settings = false; } } }
             }
             ScrollView {
                 vertical-stretch: 1;
@@ -170,6 +222,16 @@ export component App inherits Window {
                             pick := ComboBox { model: root.windows; current-index: -1; selected(t) => { root.guest.window = t; root.changed(); } }
                             Button { text: "Refresh"; clicked => { root.find-windows(); pick.current-index = -1; } }
                         }
+                    }
+
+                    Card {
+                        title: "Virtual machine"; hint: "How to start it from the main screen.";
+                        Field { label: "Start with"; ComboBox { model: root.starts; current-index <=> root.guest.start; selected => { root.changed(); } } }
+                        if root.guest.start == 1: Field { label: "Machine folder"; LineEdit { text <=> root.guest.vm-dir; placeholder-text: "Contains 86box.cfg"; edited => { root.changed(); } } Button { text: "Choose"; clicked => { root.pick-vm-dir(); } } }
+                        if root.guest.start == 1: Field { label: "86Box program"; LineEdit { text <=> root.guest.emulator; edited => { root.changed(); } } }
+                        if root.guest.start == 1 && root.guest.use-ssh: Field { label: "SSH port here"; LineEdit { text <=> root.guest.vm-ssh-port; input-type: number; edited => { root.changed(); } } }
+                        if root.guest.start == 2: Field { label: "Command"; LineEdit { text <=> root.guest.start-command; placeholder-text: "For example: VBoxManage startvm NAME"; edited => { root.changed(); } } }
+                        if root.guest.start != 0: Toggle { label: "Connect when it starts"; hint: "Mouse and clipboard, as soon as the guest answers."; checked <=> root.guest.auto-share; toggled => { root.changed(); } }
                     }
 
                     Card {
