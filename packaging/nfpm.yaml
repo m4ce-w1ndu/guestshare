@@ -8,7 +8,7 @@ section: utils
 priority: optional
 maintainer: m4ce-w1ndu <m4ce-w1ndu@users.noreply.github.com>
 homepage: https://github.com/m4ce-w1ndu/guestshare
-license: LicenseRef-proprietary
+license: GPL-3.0-only
 description: |-
   Free mouse and shared clipboard for virtual machine windows
   Use a virtual machine in its normal window without mouse capture, and

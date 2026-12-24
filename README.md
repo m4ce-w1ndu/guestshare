@@ -41,7 +41,7 @@ Settings are in `~/.config/guestshare/config.toml`, readable by you only, becaus
 - The shared clipboard needs a Wayland desktop on the Linux side.
 - Linux only. Following the window, the clipboard and starting machines all use Linux parts.
 - While a guest is connected, closing the window keeps it working from the tray. On a desktop without tray icons, such as plain GNOME, closing quits; minimize it instead.
-- Builds expect the layout from the [NT 4.0 restoration](https://github.com/m4ce-w1ndu/nt4-restoration) this came from: `C:\POSIXDEV`, `C:\WORK` and the Resource Kit in `C:\NTRESKIT`.
+- Builds expect the layout from the NT 4.0 project this came from: `C:\POSIXDEV`, `C:\WORK` and the Resource Kit in `C:\NTRESKIT`.
 - VNC is not encrypted. Use SSH for anything outside this computer.
 
 ## How it finds the guest's screen
@@ -60,4 +60,8 @@ It asks the VNC server for a thin strip of the picture and looks for it in the e
 | `src/engine.rs` | Tunnel, connection, reconnecting |
 | `src/ui.rs`, `ui/app.slint` | The window, made with [Slint](https://slint.dev) |
 
-`make test` runs the unit tests. `packaging/release.sh` builds all packages into `dist/` with podman. Slint has its own licence terms (GPLv3, royalty-free or commercial): check them before distributing the program.
+`make test` runs the unit tests. `packaging/release.sh` builds all packages into `dist/` with podman.
+
+## Licence
+
+[GPL-3.0-only](LICENSE). The libraries inside keep their own licences; the packages include their notices.

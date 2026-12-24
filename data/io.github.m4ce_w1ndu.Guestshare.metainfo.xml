@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.m4ce_w1ndu.Guestshare</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-proprietary</project_license>
+  <project_license>GPL-3.0-only</project_license>
   <name>Guest Share</name>
   <summary>Free mouse and shared clipboard for virtual machines</summary>
   <developer id="io.github.m4ce_w1ndu"><name>m4ce-w1ndu</name></developer>
@@ -14,5 +14,8 @@
   <launchable type="desktop-id">io.github.m4ce_w1ndu.Guestshare.desktop</launchable>
   <provides><binary>guestshare</binary></provides>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.1.0" date="2026-12-24"/></releases>
+  <releases>
+    <release version="0.1.1" date="2026-12-24"/>
+    <release version="0.1.0" date="2026-12-24"/>
+  </releases>
 </component>

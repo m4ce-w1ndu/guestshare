@@ -1,9 +1,10 @@
 [package]
 name = "guestshare"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.88"
 repository = "https://github.com/m4ce-w1ndu/guestshare"
+license = "GPL-3.0-only"
 publish = false
 description = "Seamless mouse and shared clipboard for virtual machine windows, through the guest's VNC server"
 
